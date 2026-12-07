@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment variables (never commit secrets)
+.env
+.env.local
+
+# Build outputs
+client/dist/
+
+# Fallback local image uploads (if used)
+server/uploads/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
