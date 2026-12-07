@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -7,6 +7,27 @@ import MatchList from "../components/MatchList";
 import { useAuth } from "../context/AuthContext";
 import { useSaved } from "../context/SavedContext";
 import { formatDate, getImageUrl } from "../utils/constants";
+
+function buildMailtoHref(post) {
+  const email = post?.user?.email;
+  if (!email) return "";
+  const subject = `[LOST N FOUND] Regarding your ${post.type} item: ${post.title}`;
+  const body = [
+    `Hi ${post.user?.name || "there"},`,
+    "",
+    `I saw your ${post.type.toLowerCase()} post "${post.title}" (${post.location}) on Lost N Found.`,
+    "",
+  ].join("\n");
+  return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function buildTelHref(phone) {
+  if (!phone) return "";
+  const trimmed = String(phone).trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return "";
+  return `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -22,6 +43,8 @@ export default function PostDetail() {
   const [actionError, setActionError] = useState("");
   const [showContact, setShowContact] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedContact, setCopiedContact] = useState("");
+  const copyTimerRef = useRef(null);
 
   const [statusBusy, setStatusBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -68,6 +91,10 @@ export default function PostDetail() {
     };
   }, [id, user]);
 
+  useEffect(() => {
+    return () => clearTimeout(copyTimerRef.current);
+  }, []);
+
   async function handleStatusChange(action) {
     setStatusBusy(true);
     setActionError("");
@@ -106,6 +133,18 @@ export default function PostDetail() {
     } catch {
       setActionError("Could not copy link in this browser.");
     }
+  }
+
+  async function handleCopyContact(field, value) {
+    if (!value) return;
+    clearTimeout(copyTimerRef.current);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedContact(field);
+    } catch {
+      setCopiedContact(`${field}-error`);
+    }
+    copyTimerRef.current = setTimeout(() => setCopiedContact(""), 2000);
   }
 
   async function handleAddComment(e) {
@@ -160,6 +199,8 @@ export default function PostDetail() {
   const isLost = post.type === "LOST";
   const comments = post.comments || [];
   const saved = isSaved(post._id);
+  const mailtoHref = buildMailtoHref(post);
+  const telHref = buildTelHref(post.user?.phone);
 
   return (
     <div>
@@ -281,24 +322,66 @@ export default function PostDetail() {
                   {showContact && (
                     <div className="contact-box">
                       {post.user?.email && (
-                        <p style={{ margin: "0 0 0.35rem" }}>
-                          <strong>Email:</strong>{" "}
-                          <a href={`mailto:${post.user.email}`}>
-                            {post.user.email}
-                          </a>
-                        </p>
+                        <div className="contact-row">
+                          <div className="contact-row-info">
+                            <strong>Email:</strong>{" "}
+                            <a href={mailtoHref}>{post.user.email}</a>
+                          </div>
+                          <div className="contact-actions">
+                            <a href={mailtoHref} className="btn btn-primary btn-sm">
+                              Send Email
+                            </a>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                handleCopyContact("email", post.user.email)
+                              }
+                            >
+                              Copy Email
+                            </button>
+                            <span className="contact-copy-status" role="status">
+                              {copiedContact === "email"
+                                ? "Copied"
+                                : copiedContact === "email-error"
+                                  ? "Copy failed"
+                                  : ""}
+                            </span>
+                          </div>
+                        </div>
                       )}
-                      {post.user?.phone && (
-                        <p style={{ margin: 0 }}>
-                          <strong>Phone:</strong>{" "}
-                          <a href={`tel:${post.user.phone}`}>
-                            {post.user.phone}
-                          </a>
-                        </p>
+                      {telHref && (
+                        <div className="contact-row">
+                          <div className="contact-row-info">
+                            <strong>Phone:</strong>{" "}
+                            <a href={telHref}>{post.user.phone}</a>
+                          </div>
+                          <div className="contact-actions">
+                            <a href={telHref} className="btn btn-primary btn-sm">
+                              Call Now
+                            </a>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                handleCopyContact("phone", post.user.phone)
+                              }
+                            >
+                              Copy Phone
+                            </button>
+                            <span className="contact-copy-status" role="status">
+                              {copiedContact === "phone"
+                                ? "Copied"
+                                : copiedContact === "phone-error"
+                                  ? "Copy failed"
+                                  : ""}
+                            </span>
+                          </div>
+                        </div>
                       )}
-                      {!post.user?.email && !post.user?.phone && (
-                        <p style={{ margin: 0 }}>
-                          No phone number provided by poster.
+                      {!post.user?.email && !telHref && (
+                        <p className="contact-empty">
+                          No contact details provided by poster.
                         </p>
                       )}
                     </div>
