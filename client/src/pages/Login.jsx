@@ -105,7 +105,10 @@ export default function Login() {
       </form>
 
       <p style={{ marginTop: "1rem", marginBottom: 0 }}>
-        New student? <Link to="/register">Create an account</Link>
+        New student?{" "}
+        <Link to="/register" state={location.state}>
+          Create an account
+        </Link>
       </p>
     </div>
   );
